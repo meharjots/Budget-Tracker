@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Budget Tracker{% endblock %}</title>
+    <link rel="icon" type="image/png" href="{{ url_for('static', filename='img/logo.png') }}">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=IBM+Plex+Mono:wght@500;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <script>
+        /* Apply the saved theme BEFORE the page renders, to avoid a brief
+           "flash" of light mode on load.  localStorage persists the choice
+           across page loads and browser restarts. */
+        (function () {
+            const saved = localStorage.getItem('theme');
+            if (saved === 'dark') {
+                document.documentElement.setAttribute('data-theme', 'dark');
+            }
+        })();
+    </script>
+</head>
+<body>
+
+{# Skip link: lets keyboard and screen-reader users jump straight to the
+   main content, bypassing the nav (WCAG 2.2 — 2.4.1 Bypass Blocks). #}
+<a href="#main-content" class="skip-link">Skip to content</a>
+
+{% if current_user.is_authenticated %}
+{# ── Top bar: hamburger (left), brand (centre-left), profile (right) ──── #}
+<header class="topbar">
+    <div class="topbar-left">
+        {# The hamburger button toggles the side drawer via JavaScript.
+           aria-label makes it accessible to screen readers. #}
+        <button id="menuToggle" class="icon-btn" aria-label="Open menu">
+            <span class="hamburger"></span>
+        </button>
+        <a class="brand" href="{{ url_for('reports.dashboard') }}">
+            <img src="{{ url_for('static', filename='img/logo.png') }}"
+                 alt="Budget Tracker" class="brand-logo">
+            <span class="brand-text">Budget Tracker</span>
+        </a>
+    </div>
+
+    <div class="topbar-right">
+        {# Profile icon button — toggles the profile dropdown below it. #}
+        <div class="profile-wrap">
+            <button id="profileToggle" class="profile-btn" aria-label="Open profile menu">
+                {# The avatar shows the first letter of the user's name. #}
+                <span class="avatar">{{ current_user.display_name[0] | upper }}</span>
+            </button>
+
+            <div id="profileMenu" class="profile-menu" hidden>
+                <div class="profile-header">
+                    <span class="avatar avatar-lg">{{ current_user.display_name[0] | upper }}</span>
+                    <div>
+                        <div class="profile-name">{{ current_user.display_name }}</div>
+                        <div class="profile-email">{{ current_user.email }}</div>
+                    </div>
+                </div>
+                <ul class="profile-list">
+                    <li><span class="profile-meta">Signed in</span></li>
+                    <li>
+                        {# Dark-mode toggle.  The button text is set by app.js
+                           based on the saved theme. #}
+                        <button id="themeToggle" class="profile-theme" type="button">
+                            Toggle dark mode
+                        </button>
+                    </li>
+                    <li>
+                        <a href="{{ url_for('account.index') }}" class="profile-account">Account &amp; data</a>
+                    </li>
+                    <li>
+                        <a href="{{ url_for('auth.logout') }}" class="profile-logout">Log out</a>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</header>
+
+{# ── Side drawer (the "hamburger menu") ───────────────────────────────── #}
+<aside id="sidebar" class="sidebar" aria-label="Main navigation">
+    <nav class="sidebar-nav" aria-label="Sections">
+        <a href="{{ url_for('reports.dashboard') }}"
+           class="side-link {% if request.endpoint == 'reports.dashboard' %}active{% endif %}"
+           {% if request.endpoint == 'reports.dashboard' %}aria-current="page"{% endif %}>
+            <img class="side-icon-img" src="{{ url_for('static', filename='img/icon-dashboard.png') }}" alt="">
+            Dashboard
+        </a>
+        <a href="{{ url_for('transactions.index') }}"
+           class="side-link {% if request.blueprint == 'transactions' %}active{% endif %}"
+           {% if request.blueprint == 'transactions' %}aria-current="page"{% endif %}>
+            <img class="side-icon-img" src="{{ url_for('static', filename='img/icon-transactions.png') }}" alt="">
+            Transactions
+        </a>
+        <a href="{{ url_for('categories.index') }}"
+           class="side-link {% if request.blueprint == 'categories' %}active{% endif %}"
+           {% if request.blueprint == 'categories' %}aria-current="page"{% endif %}>
+            <img class="side-icon-img" src="{{ url_for('static', filename='img/icon-categories.png') }}" alt="">
+            Categories
+        </a>
+        <a href="{{ url_for('recurring.index') }}"
+           class="side-link {% if request.blueprint == 'recurring' %}active{% endif %}"
+           {% if request.blueprint == 'recurring' %}aria-current="page"{% endif %}>
+            <span class="side-icon">🔁</span> Recurring
+        </a>
+        <a href="{{ url_for('imports.index') }}"
+           class="side-link {% if request.blueprint == 'imports' %}active{% endif %}"
+           {% if request.blueprint == 'imports' %}aria-current="page"{% endif %}>
+            <span class="side-icon">⬆️</span> Import CSV
+        </a>
+        <a href="{{ url_for('reports.export_csv') }}" class="side-link">
+            <span class="side-icon">⬇️</span> Export CSV
+        </a>
+        <a href="{{ url_for('reports.export_pdf') }}" class="side-link">
+            <span class="side-icon">📄</span> Export PDF
+        </a>
+    </nav>
+</aside>
+
+{# Dark overlay shown behind the drawer; clicking it closes the menu. #}
+<div id="overlay" class="overlay" hidden></div>
+{% endif %}
+
+<main id="main-content" role="main" class="container {% if current_user.is_authenticated %}with-topbar{% endif %}">
+    {# Flash messages — with_categories=true lets us colour-code by level #}
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            <div class="flash-messages">
+                {% for category, message in messages %}
+                    <div class="alert alert-{{ category }}">{{ message }}</div>
+                {% endfor %}
+            </div>
+        {% endif %}
+    {% endwith %}
+
+    {% block content %}{% endblock %}
+</main>
+
+{% if current_user.is_authenticated %}
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+{% endif %}
+{% block scripts %}{% endblock %}
+
+</body>
+</html>

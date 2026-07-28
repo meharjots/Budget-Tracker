@@ -1,0 +1,55 @@
+{% extends 'base.html' %}
+{% block title %}Categories — Budget Tracker{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1>Categories</h1>
+    <a href="{{ url_for('categories.add') }}" class="btn btn-primary">+ Add Category</a>
+</div>
+
+{% if categories %}
+<div class="table-wrapper">
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>Name</th>
+                <th>Type</th>
+                <th>Status</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for cat in categories %}
+            <tr class="{% if cat.archived %}row-archived{% endif %}">
+                <td>{{ cat.name }}</td>
+                <td>
+                    <span class="badge badge-{{ cat.type }}">{{ cat.type | capitalize }}</span>
+                </td>
+                <td>{{ 'Archived' if cat.archived else 'Active' }}</td>
+                <td class="actions">
+                    {% if not cat.archived %}
+                    <a href="{{ url_for('categories.edit', cat_id=cat.category_id) }}"
+                       class="btn btn-sm btn-secondary">Rename</a>
+                    {% endif %}
+
+                    <form method="POST"
+                          action="{{ url_for('categories.archive', cat_id=cat.category_id) }}"
+                          style="display:inline;">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button type="submit" class="btn btn-sm btn-secondary">
+                            {{ 'Restore' if cat.archived else 'Archive' }}
+                        </button>
+                    </form>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% else %}
+<div class="empty-state">
+    <p>No categories yet. Add some to start tracking transactions.</p>
+    <a href="{{ url_for('categories.add') }}" class="btn btn-primary">Add your first category</a>
+</div>
+{% endif %}
+{% endblock %}

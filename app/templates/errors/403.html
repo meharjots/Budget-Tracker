@@ -1,0 +1,10 @@
+{% extends 'base.html' %}
+{% block title %}Access denied — Budget Tracker{% endblock %}
+{% block content %}
+<div class="error-page">
+    <div class="error-code">403</div>
+    <h1>Access denied</h1>
+    <p>You don't have permission to view this resource.</p>
+    <a href="{{ url_for('reports.dashboard') }}" class="btn btn-primary">Back to dashboard</a>
+</div>
+{% endblock %}

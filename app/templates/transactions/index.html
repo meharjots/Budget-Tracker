@@ -1,0 +1,166 @@
+{% extends 'base.html' %}
+{% block title %}Transactions — Budget Tracker{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1>Transactions</h1>
+    <a href="{{ url_for('transactions.add') }}" class="btn btn-primary">+ Add Transaction</a>
+</div>
+
+{# ── Search & filter bar ───────────────────────────────────────────────
+   A GET form: submitting puts the values into the URL query string
+   (?q=rent&type=expense&from=2025-06-01).  GET suits searching because it
+   is a safe, repeatable, bookmarkable read — unlike add/delete which POST.
+   The hidden sort/order fields preserve the current sort when you search. #}
+<form method="GET" action="{{ url_for('transactions.index') }}" class="filter-bar">
+    <input type="text" name="q" value="{{ search }}"
+           class="form-control filter-search"
+           placeholder="Search note or category…">
+
+    <select name="type" class="form-control filter-select">
+        <option value=""        {% if type_f == ''        %}selected{% endif %}>All types</option>
+        <option value="income"  {% if type_f == 'income'  %}selected{% endif %}>Income</option>
+        <option value="expense" {% if type_f == 'expense' %}selected{% endif %}>Expense</option>
+    </select>
+
+    <select name="category" class="form-control filter-select">
+        <option value="">All categories</option>
+        {% for cid, cname in categories %}
+            <option value="{{ cid }}" {% if cat_f == cid|string %}selected{% endif %}>{{ cname }}</option>
+        {% endfor %}
+    </select>
+
+    <label class="filter-date-label">From
+        <input type="date" name="from" value="{{ date_from }}" class="form-control filter-date">
+    </label>
+    <label class="filter-date-label">To
+        <input type="date" name="to" value="{{ date_to }}" class="form-control filter-date">
+    </label>
+
+    {# Carry the active sort through the search so it isn't reset #}
+    <input type="hidden" name="sort"  value="{{ sort }}">
+    <input type="hidden" name="order" value="{{ order }}">
+
+    <button type="submit" class="btn btn-primary">Search</button>
+    {% if search or type_f or cat_f or date_from or date_to %}
+        <a href="{{ url_for('transactions.index') }}" class="btn btn-secondary">Clear</a>
+    {% endif %}
+</form>
+
+{% if search or type_f or cat_f or date_from or date_to %}
+    <p class="result-count">{{ pagination.total }} result(s) found.</p>
+{% endif %}
+
+{% if pagination.items %}
+<div class="table-wrapper">
+    <table class="data-table">
+        <thead>
+            <tr>
+                {# ── Sortable column headers ──────────────────────────────
+                   Clicking a header reloads the page with ?sort=date and a
+                   flipped order.  We compute the "next order" inline: if we
+                   are already sorting by this column ascending, the link
+                   switches to descending, and vice-versa.  An arrow shows
+                   the current direction. #}
+                {% set next_order = 'asc' if (sort == 'date' and order == 'desc') else 'desc' %}
+                <th>
+                    <a class="sort-link" href="{{ url_for('transactions.index',
+                        sort='date', order=next_order, q=search, type=type_f,
+                        category=cat_f, from=date_from, to=date_to) }}">
+                        Date
+                        {% if sort == 'date' %}{{ '▼' if order == 'desc' else '▲' }}{% endif %}
+                    </a>
+                </th>
+                <th>Type</th>
+                <th>Category</th>
+                {% set next_amt_order = 'asc' if (sort == 'amount' and order == 'desc') else 'desc' %}
+                <th>
+                    <a class="sort-link" href="{{ url_for('transactions.index',
+                        sort='amount', order=next_amt_order, q=search, type=type_f,
+                        category=cat_f, from=date_from, to=date_to) }}">
+                        Amount
+                        {% if sort == 'amount' %}{{ '▼' if order == 'desc' else '▲' }}{% endif %}
+                    </a>
+                </th>
+                <th>Note</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for txn in pagination.items %}
+            <tr class="row-{{ txn.type }}">
+                <td>{{ txn.date.strftime('%d %b %Y') }}</td>
+                <td><span class="badge badge-{{ txn.type }}">{{ txn.type | capitalize }}</span></td>
+                <td>{{ txn.category.name if txn.category else '—' }}</td>
+                <td class="amount {{ txn.type }}">
+                    {% if txn.type == 'income' %}+{% else %}−{% endif %}
+                    £{{ '%.2f' | format(txn.amount | float) }}
+                </td>
+                <td>{{ txn.note or '' }}</td>
+                <td class="actions">
+                    <a href="{{ url_for('transactions.edit', txn_id=txn.transaction_id) }}"
+                       class="btn btn-sm btn-secondary">Edit</a>
+                    <form method="POST"
+                          action="{{ url_for('transactions.delete', txn_id=txn.transaction_id) }}"
+                          style="display:inline;"
+                          onsubmit="return confirm('Delete this transaction?');">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button type="submit" class="btn btn-sm btn-danger">Delete</button>
+                    </form>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+{# ── Pagination controls ───────────────────────────────────────────────
+   Every link carries the active filters AND sort, so paging never resets
+   your search or column order. #}
+{% if pagination.pages > 1 %}
+<nav class="pagination">
+    {% if pagination.has_prev %}
+        <a class="page-btn" href="{{ url_for('transactions.index', page=pagination.prev_num,
+            q=search, type=type_f, category=cat_f, from=date_from, to=date_to,
+            sort=sort, order=order) }}">← Prev</a>
+    {% else %}
+        <span class="page-btn disabled">← Prev</span>
+    {% endif %}
+
+    {% for p in pagination.iter_pages(left_edge=1, right_edge=1, left_current=1, right_current=1) %}
+        {% if p %}
+            {% if p == pagination.page %}
+                <span class="page-btn current">{{ p }}</span>
+            {% else %}
+                <a class="page-btn" href="{{ url_for('transactions.index', page=p,
+                    q=search, type=type_f, category=cat_f, from=date_from, to=date_to,
+                    sort=sort, order=order) }}">{{ p }}</a>
+            {% endif %}
+        {% else %}
+            <span class="page-ellipsis">…</span>
+        {% endif %}
+    {% endfor %}
+
+    {% if pagination.has_next %}
+        <a class="page-btn" href="{{ url_for('transactions.index', page=pagination.next_num,
+            q=search, type=type_f, category=cat_f, from=date_from, to=date_to,
+            sort=sort, order=order) }}">Next →</a>
+    {% else %}
+        <span class="page-btn disabled">Next →</span>
+    {% endif %}
+</nav>
+<p class="page-info">Page {{ pagination.page }} of {{ pagination.pages }}</p>
+{% endif %}
+
+{% else %}
+<div class="empty-state">
+    {% if search or type_f or cat_f or date_from or date_to %}
+        <p>No transactions match your search.</p>
+        <a href="{{ url_for('transactions.index') }}" class="btn btn-secondary">Clear filters</a>
+    {% else %}
+        <p>No transactions yet.</p>
+        <a href="{{ url_for('transactions.add') }}" class="btn btn-primary">Add your first transaction</a>
+    {% endif %}
+</div>
+{% endif %}
+{% endblock %}

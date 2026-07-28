@@ -1,0 +1,10 @@
+{% extends 'base.html' %}
+{% block title %}Page not found — Budget Tracker{% endblock %}
+{% block content %}
+<div class="error-page">
+    <div class="error-code">404</div>
+    <h1>We can't find that page</h1>
+    <p>The page you're after doesn't exist or may have moved.</p>
+    <a href="{{ url_for('reports.dashboard') }}" class="btn btn-primary">Back to dashboard</a>
+</div>
+{% endblock %}

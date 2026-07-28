@@ -1,0 +1,71 @@
+{% extends 'base.html' %}
+{% block title %}Recurring — Budget Tracker{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1>Recurring Transactions</h1>
+    <div style="display:flex; gap:.5rem;">
+        <a href="{{ url_for('recurring.add') }}" class="btn btn-primary">+ Add Template</a>
+        {# "Generate" is a POST because it changes data (creates transactions) #}
+        <form method="POST" action="{{ url_for('recurring.generate') }}" style="display:inline;">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-secondary">Generate this month</button>
+        </form>
+    </div>
+</div>
+
+<p class="result-count">
+    Templates create a transaction each month. Click "Generate this month" to
+    add this month's recurring transactions. Running it twice won't duplicate them.
+</p>
+
+{% if templates %}
+<div class="table-wrapper">
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>Day</th>
+                <th>Type</th>
+                <th>Category</th>
+                <th>Amount</th>
+                <th>Note</th>
+                <th>Status</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for t in templates %}
+            <tr class="{% if not t.active %}row-archived{% endif %}">
+                <td>Day {{ t.day_of_month }}</td>
+                <td><span class="badge badge-{{ t.type }}">{{ t.type | capitalize }}</span></td>
+                <td>{{ t.category.name if t.category else '—' }}</td>
+                <td class="amount {{ t.type }}">£{{ '%.2f' | format(t.amount | float) }}</td>
+                <td>{{ t.note or '' }}</td>
+                <td>{{ 'Active' if t.active else 'Paused' }}</td>
+                <td class="actions">
+                    <form method="POST" action="{{ url_for('recurring.toggle', template_id=t.template_id) }}"
+                          style="display:inline;">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button type="submit" class="btn btn-sm btn-secondary">
+                            {{ 'Pause' if t.active else 'Resume' }}
+                        </button>
+                    </form>
+                    <form method="POST" action="{{ url_for('recurring.delete', template_id=t.template_id) }}"
+                          style="display:inline;"
+                          onsubmit="return confirm('Delete this template?');">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button type="submit" class="btn btn-sm btn-danger">Delete</button>
+                    </form>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% else %}
+<div class="empty-state">
+    <p>No recurring templates yet.</p>
+    <a href="{{ url_for('recurring.add') }}" class="btn btn-primary">Add your first template</a>
+</div>
+{% endif %}
+{% endblock %}

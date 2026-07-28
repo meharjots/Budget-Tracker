@@ -1,0 +1,71 @@
+{% extends 'base.html' %}
+{% block title %}Import preview — Budget Tracker{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1>Import preview</h1>
+</div>
+
+{# ── Summary counts ────────────────────────────────────────────────────── #}
+<div class="summary-cards">
+    <div class="card"><div class="card-label">Total rows</div>
+        <div class="card-value">{{ analysis.summary.total }}</div></div>
+    <div class="card card-income"><div class="card-label">Will import</div>
+        <div class="card-value">{{ analysis.summary.valid }}</div></div>
+    <div class="card"><div class="card-label">Duplicates</div>
+        <div class="card-value">{{ analysis.summary.duplicates }}</div></div>
+    <div class="card card-expense"><div class="card-label">Errors</div>
+        <div class="card-value">{{ analysis.summary.errors }}</div></div>
+</div>
+
+{# ── Row-by-row table with status ──────────────────────────────────────── #}
+<div class="table-wrapper">
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>Row</th><th>Date</th><th>Type</th><th>Category</th>
+                <th>Amount</th><th>Note</th><th>Status</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for r in analysis.rows %}
+            <tr>
+                <td>{{ r.row }}</td>
+                <td>{{ r.date }}</td>
+                <td>{{ r.type }}</td>
+                <td>{{ r.category }}</td>
+                <td>{{ r.amount }}</td>
+                <td>{{ r.note }}</td>
+                <td>
+                    {% if r.status == 'valid' %}
+                        <span class="badge badge-income">Valid</span>
+                    {% elif r.status == 'duplicate' %}
+                        <span class="import-tag dup">Duplicate</span>
+                    {% else %}
+                        <span class="badge badge-expense">Error</span>
+                        <div class="import-error">{{ r.error }}</div>
+                    {% endif %}
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+{# ── Confirm / cancel ──────────────────────────────────────────────────── #}
+<div class="form-actions import-confirm">
+    {% if analysis.summary.valid > 0 %}
+    <form method="POST" action="{{ url_for('imports.confirm') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        {# Carry the exact previewed content to the confirm step #}
+        <input type="hidden" name="csv_text" value="{{ csv_text | e }}">
+        <button type="submit" class="btn btn-primary">
+            Import {{ analysis.summary.valid }} transaction(s)
+        </button>
+    </form>
+    {% else %}
+        <p class="account-text">No valid rows to import.</p>
+    {% endif %}
+    <a href="{{ url_for('imports.index') }}" class="btn btn-secondary">Choose a different file</a>
+</div>
+{% endblock %}

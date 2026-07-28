@@ -1,0 +1,863 @@
+/* ── Reset & base ─────────────────────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+/*
+ * Design tokens.  The palette is built from the leaf/wallet logo: a deep
+ * forest for chrome, a single forest-teal ACCENT used sparingly (primary
+ * actions, active states, positive figures), a muted clay for spend/over,
+ * and a muted amber for budget warnings — all on warm-neutral greys.
+ *
+ * Existing variable names (--navy, --blue, --green, --red, --slate …) are
+ * kept and re-pointed to the new palette so every existing rule keeps
+ * working; new semantic names (--accent, --clay, --amber …) are added.
+ */
+:root {
+    /* Brand / accent */
+    --forest-900: #14271f;   /* header + drawer chrome */
+    --forest-800: #102019;   /* drawer, slightly deeper */
+    --accent:     #1f6b4f;   /* THE accent — primary, active, positive */
+    --accent-600: #1a5a42;   /* accent hover */
+    --accent-500: #2f8060;   /* brighter accent for dark surfaces */
+    --accent-soft:#e7f1ec;   /* accent tint background */
+
+    /* Status (muted, not loud) */
+    --clay:       #b9603f;   /* spend / over / danger */
+    --clay-700:   #9a4a31;   /* clay text on tint */
+    --clay-soft:  #f6ece8;   /* clay tint background */
+    --amber:      #c2892f;   /* budget approaching limit */
+
+    /* Neutrals */
+    --ink:        #182520;   /* primary text (green-black) */
+    --muted:      #5e6b64;   /* secondary text */
+    --faint:      #95a09a;   /* tertiary text / labels */
+    --bg:         #f4f6f4;   /* app background */
+    --surface:    #ffffff;   /* cards / surfaces */
+    --line:       #e5eae7;   /* hairline borders */
+    --hover:      #eef2ef;   /* subtle hover wash */
+
+    /* Legacy aliases → mapped to the new palette */
+    --navy:        var(--forest-900);
+    --navy-dark:   var(--forest-800);
+    --blue:        var(--accent);
+    --green:       var(--accent);
+    --green-bg:    var(--accent-soft);
+    --red:         var(--clay);
+    --red-bg:      var(--clay-soft);
+    --slate:       var(--muted);
+    --slate-light: var(--faint);
+    --card:        var(--surface);
+    --border:      var(--line);
+    --text:        var(--ink);
+
+    /* Type roles */
+    --font-display: 'Fraunces', Georgia, 'Times New Roman', serif;
+    --font-body:    'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    --font-mono:    'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+}
+
+/* Dark theme — re-points the same tokens, keeping the green identity. */
+[data-theme="dark"] {
+    --forest-900: #0c1611;
+    --forest-800: #0a130e;
+    --accent:     #2f8060;
+    --accent-600: #276a50;
+    --accent-500: #3a9a73;
+    --accent-soft:#15281f;
+
+    --clay:       #ca7457;
+    --clay-700:   #e0a48d;
+    --clay-soft:  #2a1812;
+    --amber:      #d39a44;
+
+    --ink:        #e8efe9;
+    --muted:      #a3b1a8;
+    --faint:      #7e8d84;
+    --bg:         #0f1713;
+    --surface:    #16211b;
+    --line:       #26332c;
+    --hover:      #1d2a23;
+}
+
+body {
+    font-family: var(--font-body);
+    font-size: 15px;
+    line-height: 1.6;
+    background: var(--bg);
+    color: var(--text);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    transition: background .2s, color .2s;
+}
+
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+
+/* Headings use the display serif, set tight, with restraint */
+h1, h2, .welcome h1, .page-header h1, .auth-card h1,
+.form-card h1, .section-title, .chart-card h2 {
+    font-family: var(--font-display);
+    font-weight: 600;
+    letter-spacing: -.01em;
+    line-height: 1.2;
+    color: var(--ink);
+}
+
+/* ── Top bar ──────────────────────────────────────────────────────────── */
+.topbar {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    height: 60px;
+    background: var(--forest-900);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 1.25rem;
+    z-index: 200;
+    box-shadow: 0 1px 0 rgba(255,255,255,.04), 0 6px 20px rgba(0,0,0,.16);
+}
+
+.topbar-left  { display: flex; align-items: center; gap: 1rem; }
+.topbar-right { display: flex; align-items: center; }
+
+.brand {
+    color: #fff;
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+}
+.brand:hover { text-decoration: none; opacity: .92; }
+
+.brand-logo {
+    height: 42px;
+    width: auto;
+    display: block;
+    border-radius: 9px;
+}
+
+.brand-text {
+    color: #fff;
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: 1.15rem;
+    letter-spacing: -.01em;
+}
+@media (max-width: 460px) {
+    .brand-text { display: none; }   /* keep the bar uncluttered on small screens */
+}
+
+.brand-mark {
+    background: #fff;
+    color: var(--forest-900);
+    width: 28px; height: 28px;
+    border-radius: 7px;
+    display: grid;
+    place-items: center;
+    font-weight: 800;
+    font-size: 1rem;
+}
+
+/* ── Hamburger button ─────────────────────────────────────────────────── */
+.icon-btn {
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    width: 38px; height: 38px;
+    border-radius: 9px;
+    display: grid;
+    place-items: center;
+    transition: background .15s;
+}
+.icon-btn:hover { background: rgba(255,255,255,.12); }
+.icon-btn:focus-visible { outline: 2px solid var(--accent-500); outline-offset: 2px; }
+
+.hamburger,
+.hamburger::before,
+.hamburger::after {
+    display: block;
+    width: 20px; height: 2px;
+    background: #fff;
+    border-radius: 2px;
+    position: relative;
+}
+.hamburger::before,
+.hamburger::after { content: ''; position: absolute; left: 0; }
+.hamburger::before { top: -6px; }
+.hamburger::after  { top:  6px; }
+
+/* ── Profile button + dropdown ────────────────────────────────────────── */
+.profile-wrap { position: relative; }
+
+.profile-btn {
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    padding: 0;
+}
+.profile-btn:focus-visible { outline: 2px solid var(--accent-500); outline-offset: 3px; border-radius: 50%; }
+
+.avatar {
+    width: 36px; height: 36px;
+    border-radius: 50%;
+    background: var(--accent);
+    color: #fff;
+    display: grid;
+    place-items: center;
+    font-weight: 600;
+    font-size: .95rem;
+    border: 2px solid rgba(255,255,255,.3);
+}
+.avatar-lg { width: 44px; height: 44px; font-size: 1.1rem; }
+
+.profile-menu {
+    position: absolute;
+    top: 50px; right: 0;
+    width: 250px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    box-shadow: 0 12px 34px rgba(20,39,31,.18);
+    overflow: hidden;
+    z-index: 250;
+}
+
+.profile-header {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    padding: 1rem;
+    background: var(--hover);
+    border-bottom: 1px solid var(--line);
+}
+.profile-name  { font-weight: 600; font-size: .95rem; color: var(--ink); }
+.profile-email { font-size: .82rem; color: var(--faint); }
+
+.profile-list { list-style: none; padding: .35rem; }
+.profile-list li { padding: 0; }
+
+.profile-meta {
+    display: block;
+    padding: .5rem .65rem;
+    font-size: .72rem;
+    color: var(--faint);
+    text-transform: uppercase;
+    letter-spacing: .06em;
+}
+
+.profile-logout {
+    display: block;
+    padding: .6rem .65rem;
+    border-radius: 9px;
+    color: var(--clay-700);
+    font-weight: 600;
+    font-size: .9rem;
+}
+.profile-logout:hover { background: var(--clay-soft); text-decoration: none; }
+
+.profile-theme {
+    display: block;
+    width: 100%;
+    text-align: left;
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    padding: .6rem .65rem;
+    border-radius: 9px;
+    color: var(--ink);
+    font-weight: 500;
+    font-size: .9rem;
+    font-family: var(--font-body);
+}
+.profile-theme:hover { background: var(--hover); }
+
+/* ── Side drawer ──────────────────────────────────────────────────────── */
+.sidebar {
+    position: fixed;
+    top: 60px; bottom: 0;
+    left: 0;
+    width: 252px;
+    background: var(--forest-800);
+    z-index: 190;
+    transform: translateX(-100%);
+    transition: transform .25s ease;
+    padding-top: 1rem;
+}
+.sidebar.open { transform: translateX(0); }
+
+.sidebar-nav { display: flex; flex-direction: column; gap: .2rem; padding: 0 .7rem; }
+
+.side-link {
+    display: flex;
+    align-items: center;
+    gap: .85rem;
+    padding: .8rem .9rem;
+    border-radius: 10px;
+    color: #c4d2cb;
+    font-size: .94rem;
+    font-weight: 500;
+    transition: background .15s, color .15s, box-shadow .15s;
+}
+.side-link:hover {
+    background: rgba(255,255,255,.07);
+    color: #fff;
+    text-decoration: none;
+}
+/* Active state uses the accent — a left rule plus a subtle wash */
+.side-link.active {
+    background: rgba(47,128,96,.18);
+    color: #fff;
+    box-shadow: inset 3px 0 0 var(--accent-500);
+}
+.side-icon { font-size: 1.05rem; width: 22px; text-align: center; }
+.side-icon-img {
+    width: 22px;
+    height: 22px;
+    object-fit: contain;
+    flex-shrink: 0;
+    /* subtle white pad behind the colourful icons so they sit cleanly on
+       the dark forest sidebar */
+    background: #fff;
+    border-radius: 6px;
+    padding: 2px;
+}
+
+/* ── Overlay behind drawer ────────────────────────────────────────────── */
+.overlay {
+    position: fixed;
+    top: 60px; left: 0; right: 0; bottom: 0;
+    background: rgba(12,22,17,.5);
+    z-index: 180;
+}
+
+/* ── Main content ─────────────────────────────────────────────────────── */
+.container {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 1.5rem 1.25rem 3.5rem;
+}
+.container.with-topbar { padding-top: 90px; }
+
+/* ── Flash messages ───────────────────────────────────────────────────── */
+.flash-messages { margin-bottom: 1.25rem; }
+
+.alert {
+    padding: .75rem 1rem;
+    border-radius: 10px;
+    margin-bottom: .5rem;
+    font-size: .9rem;
+    font-weight: 500;
+    border: 1px solid transparent;
+}
+.alert-success { background: var(--accent-soft); color: var(--accent-600); border-color: #cfe4d9; }
+.alert-danger  { background: var(--clay-soft);   color: var(--clay-700);   border-color: #ecd6cd; }
+.alert-info    { background: #eaf1f6;            color: #2e5973;            border-color: #d6e3ec; }
+.alert-warning { background: #f8f0dd;            color: #87601c;            border-color: #ecdcb7; }
+
+/* ── Welcome banner ───────────────────────────────────────────────────── */
+.welcome {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: .75rem;
+    margin-bottom: 2rem;
+}
+.welcome h1 { font-size: 1.85rem; }
+.welcome .subtitle {
+    color: var(--muted);
+    font-size: .95rem;
+    margin-top: .3rem;
+    font-family: var(--font-body);
+}
+
+.month-nav { display: flex; gap: .5rem; }
+
+/* ── Buttons ──────────────────────────────────────────────────────────── */
+/* One shape language: same radius, weight, and padding rhythm across all. */
+.btn {
+    display: inline-block;
+    padding: .52rem 1.05rem;
+    border-radius: 9px;
+    font-family: var(--font-body);
+    font-size: .875rem;
+    font-weight: 600;
+    cursor: pointer;
+    border: 1px solid transparent;
+    line-height: 1.4;
+    transition: background .15s, border-color .15s, color .15s;
+}
+.btn:hover { text-decoration: none; }
+.btn:focus-visible { outline: 2px solid var(--accent-500); outline-offset: 2px; }
+
+.btn-primary   { background: var(--accent); color: #fff; }
+.btn-primary:hover { background: var(--accent-600); }
+
+.btn-secondary { background: var(--surface); color: var(--ink); border-color: var(--line); }
+.btn-secondary:hover { background: var(--hover); }
+
+/* Danger is intentionally quieter than a solid red — a soft tinted fill */
+.btn-danger    { background: var(--clay-soft); color: var(--clay-700); }
+.btn-danger:hover { background: #efddd5; }
+
+.btn-sm        { padding: .3rem .7rem; font-size: .8rem; border-radius: 8px; }
+.btn-full      { width: 100%; text-align: center; padding: .65rem; }
+
+/* ── Page header (used on list pages) ─────────────────────────────────── */
+.page-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: .75rem;
+    margin-bottom: 1.5rem;
+}
+.page-header h1 { font-size: 1.6rem; }
+
+/* ── Auth card ────────────────────────────────────────────────────────── */
+.auth-card {
+    background: var(--surface);
+    max-width: 420px;
+    margin: 3rem auto;
+    padding: 2.25rem;
+    border-radius: 18px;
+    border: 1px solid var(--line);
+    box-shadow: 0 10px 40px rgba(20,39,31,.08);
+}
+.auth-card h1 { margin-bottom: 1.25rem; font-size: 1.5rem; }
+.auth-logo {
+    display: block;
+    margin: 0 auto 1.25rem;
+    height: 110px;
+    width: auto;
+    border-radius: 22px;
+}
+.auth-switch  { margin-top: 1rem; font-size: .9rem; text-align: center; color: var(--muted); }
+
+/* ── Form card ────────────────────────────────────────────────────────── */
+.form-card {
+    background: var(--surface);
+    max-width: 620px;
+    margin: 0 auto;
+    padding: 1.85rem;
+    border-radius: 18px;
+    border: 1px solid var(--line);
+    box-shadow: 0 4px 18px rgba(20,39,31,.05);
+}
+.form-card h1 { margin-bottom: 1.35rem; font-size: 1.4rem; }
+
+/* ── Form elements ────────────────────────────────────────────────────── */
+.form-group        { display: flex; flex-direction: column; gap: .35rem; margin-bottom: 1.1rem; }
+.form-group label  { font-weight: 600; font-size: .82rem; color: var(--muted);
+                     text-transform: uppercase; letter-spacing: .04em; }
+.form-row          { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+
+.form-control {
+    width: 100%;
+    padding: .55rem .8rem;
+    border: 1px solid #d4ddd7;
+    border-radius: 9px;
+    font-size: .95rem;
+    font-family: var(--font-body);
+    color: var(--ink);
+    background: var(--surface);
+    transition: border-color .15s, box-shadow .15s;
+}
+.form-control:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(31,107,79,.14);
+}
+textarea.form-control { resize: vertical; }
+
+.form-error   { color: var(--clay-700); font-size: .82rem; }
+.form-actions { display: flex; gap: .75rem; margin-top: .75rem; }
+
+/* ── Search & filter bar ──────────────────────────────────────────────── */
+.filter-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .6rem;
+    margin-bottom: 1.1rem;
+    align-items: center;
+}
+.filter-search { flex: 1 1 220px; min-width: 180px; }
+.filter-select { flex: 0 1 160px; }
+.filter-date-label {
+    display: flex;
+    flex-direction: column;
+    font-size: .68rem;
+    color: var(--muted);
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: .05em;
+    gap: .2rem;
+}
+.filter-date { padding: .45rem .55rem; font-size: .85rem; }
+
+/* Sortable table headers */
+.sort-link {
+    color: #dbe6e0;
+    display: inline-flex;
+    align-items: center;
+    gap: .25rem;
+    font-family: var(--font-body);
+}
+.sort-link:hover { color: #fff; text-decoration: none; }
+.result-count  { color: var(--muted); font-size: .85rem; margin-bottom: .85rem; }
+
+/* ── Pagination controls ──────────────────────────────────────────────── */
+.pagination {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .35rem;
+    margin-top: 1.35rem;
+    align-items: center;
+}
+.page-btn {
+    display: inline-block;
+    min-width: 38px;
+    text-align: center;
+    padding: .42rem .7rem;
+    border-radius: 8px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    color: var(--muted);
+    font-size: .88rem;
+    font-weight: 600;
+    font-family: var(--font-mono);
+}
+.page-btn:hover { background: var(--hover); text-decoration: none; }
+.page-btn.current {
+    background: var(--accent);
+    color: #fff;
+    border-color: var(--accent);
+}
+.page-btn.disabled { opacity: .4; cursor: default; pointer-events: none; }
+.page-ellipsis { padding: 0 .25rem; color: var(--faint); }
+.page-info { margin-top: .65rem; color: var(--faint); font-size: .82rem; }
+
+@media (max-width: 600px) {
+    .filter-search, .filter-select { flex: 1 1 100%; }
+}
+
+/* ── Data table ───────────────────────────────────────────────────────── */
+.table-wrapper { overflow-x: auto; }
+
+.data-table {
+    width: 100%;
+    border-collapse: collapse;
+    background: var(--surface);
+    border-radius: 14px;
+    overflow: hidden;
+    border: 1px solid var(--line);
+}
+.data-table th {
+    background: var(--forest-900);
+    color: #dbe6e0;
+    padding: .7rem 1rem;
+    text-align: left;
+    font-family: var(--font-body);
+    font-size: .72rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: .06em;
+}
+.data-table td {
+    padding: .7rem 1rem;
+    border-bottom: 1px solid var(--line);
+    font-size: .9rem;
+}
+.data-table tr:last-child td { border-bottom: none; }
+.data-table tr:hover td      { background: var(--hover); }
+.row-archived td { opacity: .5; }
+
+.actions { display: flex; gap: .4rem; align-items: center; }
+
+/* ── Badges ───────────────────────────────────────────────────────────── */
+/* Calm, consistent: same radius/size, low saturation, a small status dot. */
+.badge {
+    display: inline-flex;
+    align-items: center;
+    gap: .4rem;
+    padding: .2rem .55rem;
+    border-radius: 7px;
+    font-size: .7rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: .05em;
+}
+.badge::before {
+    content: '';
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+}
+.badge-income  { background: var(--accent-soft); color: var(--accent-600); }
+.badge-expense { background: var(--clay-soft);   color: var(--clay-700); }
+
+/* Money figures use the mono face and semantic colour */
+.amount         { font-family: var(--font-mono); font-weight: 500; }
+.amount.income  { color: var(--accent-600); }
+.amount.expense { color: var(--clay-700); }
+
+/* ── Summary cards ────────────────────────────────────────────────────── */
+.summary-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+    gap: 1.1rem;
+    margin-bottom: 2.25rem;
+}
+/* Cards are calm white surfaces; colour lives in the NUMBER, not the tile */
+.card {
+    background: var(--surface);
+    padding: 1.3rem 1.45rem;
+    border-radius: 16px;
+    border: 1px solid var(--line);
+    box-shadow: 0 2px 12px rgba(20,39,31,.04);
+}
+.card-label {
+    font-size: .72rem; font-weight: 600; text-transform: uppercase;
+    letter-spacing: .06em; margin-bottom: .5rem; color: var(--muted);
+}
+.card-value {
+    font-family: var(--font-mono);
+    font-size: 1.6rem;
+    font-weight: 600;
+    letter-spacing: -.01em;
+    color: var(--ink);
+}
+/* Semantic colour applied only to the figure (the "key data point") */
+.card-income   .card-value { color: var(--accent-600); }
+.card-expense  .card-value { color: var(--clay-700); }
+.card-positive .card-value { color: var(--accent-600); }
+.card-negative .card-value { color: var(--clay-700); }
+/* A whisper-thin accent edge keys each card to its meaning */
+.card-income,  .card-positive { box-shadow: inset 0 2px 0 var(--accent), 0 2px 12px rgba(20,39,31,.04); }
+.card-expense, .card-negative { box-shadow: inset 0 2px 0 var(--clay),   0 2px 12px rgba(20,39,31,.04); }
+
+/* ── Budget tracking ──────────────────────────────────────────────────── */
+.section-title { font-size: 1.25rem; margin-bottom: 1.1rem; }
+.budget-section { margin-bottom: 2.25rem; }
+
+.budget-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 1.1rem;
+}
+.budget-row {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 1.1rem 1.2rem;
+    box-shadow: 0 2px 12px rgba(20,39,31,.04);
+}
+.budget-row.over { border-color: var(--clay); }
+
+.budget-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-bottom: .6rem;
+    gap: .5rem;
+    flex-wrap: wrap;
+}
+.budget-name    { font-weight: 600; font-size: .95rem; color: var(--ink); }
+.budget-figures { font-family: var(--font-mono); font-size: .8rem; color: var(--muted); }
+.over-tag {
+    font-family: var(--font-body);
+    color: var(--clay-700);
+    font-weight: 600;
+    font-size: .72rem;
+    text-transform: uppercase;
+    letter-spacing: .04em;
+    margin-left: .35rem;
+}
+
+.budget-bar {
+    height: 8px;
+    background: var(--line);
+    border-radius: 6px;
+    overflow: hidden;
+}
+.budget-fill {
+    height: 100%;
+    border-radius: 6px;
+    background: var(--accent);
+    transition: width .3s ease;
+}
+/* Status-driven fill: calm green → amber → clay as spend rises */
+.budget-fill.fill-ok   { background: var(--accent); }
+.budget-fill.fill-warn { background: var(--amber); }
+.budget-fill.fill-over { background: var(--clay); }
+
+/* ── KPI strip ────────────────────────────────────────────────────────── */
+.kpi-strip {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+}
+.kpi {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 1rem 1.1rem;
+}
+.kpi-label {
+    font-size: .72rem; font-weight: 600; text-transform: uppercase;
+    letter-spacing: .06em; color: var(--muted); margin-bottom: .35rem;
+}
+.kpi-value { font-family: var(--font-mono); font-size: 1.3rem; font-weight: 600; color: var(--ink); }
+.kpi-value.kpi-text { font-family: var(--font-body); font-size: 1.05rem; }
+
+/* ── Alerts panel ─────────────────────────────────────────────────────── */
+.alerts-panel {
+    display: flex;
+    flex-direction: column;
+    gap: .5rem;
+    margin-bottom: 2rem;
+}
+.alert-item {
+    background: var(--clay-soft);
+    color: var(--clay-700);
+    border-left: 4px solid var(--clay);
+    border-radius: 8px;
+    padding: .7rem 1rem;
+    font-size: .9rem;
+    font-weight: 500;
+}
+
+/* ── Trend card ───────────────────────────────────────────────────────── */
+.trend-card { margin-bottom: 2.25rem; }
+
+/* ── Error pages ──────────────────────────────────────────────────────── */
+.error-page {
+    text-align: center;
+    padding: 4rem 1rem;
+    max-width: 520px;
+    margin: 0 auto;
+}
+.error-code {
+    font-family: var(--font-mono);
+    font-size: 4rem;
+    font-weight: 600;
+    color: var(--accent);
+    line-height: 1;
+}
+.error-page h1 { font-size: 1.6rem; margin: .75rem 0 .5rem; }
+.error-page p  { color: var(--muted); margin-bottom: 1.5rem; }
+
+/* ── Skip link (accessibility) ────────────────────────────────────────── */
+.skip-link {
+    position: absolute;
+    left: -999px;
+    top: 0;
+    background: var(--accent);
+    color: #fff;
+    padding: .6rem 1rem;
+    border-radius: 0 0 8px 0;
+    z-index: 300;
+    font-weight: 600;
+}
+.skip-link:focus {
+    left: 0;                 /* becomes visible when tabbed to */
+    text-decoration: none;
+}
+
+/* ── Stronger, consistent focus indicators (WCAG 2.4.7) ───────────────── */
+a:focus-visible,
+.btn:focus-visible,
+.side-link:focus-visible,
+.form-control:focus-visible,
+.page-btn:focus-visible,
+.sort-link:focus-visible {
+    outline: 2px solid var(--accent-500);
+    outline-offset: 2px;
+    border-radius: 6px;
+}
+
+/* ── Account page ─────────────────────────────────────────────────────── */
+.account-card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 1.5rem 1.6rem;
+    margin-bottom: 1.5rem;
+    box-shadow: 0 2px 12px rgba(20,39,31,.04);
+    max-width: 620px;
+}
+.account-text { color: var(--muted); font-size: .92rem; margin-bottom: 1rem; }
+.danger-zone { border-color: #ecccc4; }
+.danger-title { color: var(--clay-700); }
+
+.form-check { display: flex; align-items: flex-start; gap: .5rem; margin-bottom: 1rem; font-size: .9rem; }
+.form-check input { margin-top: .25rem; }
+
+/* A solid (louder) danger button reserved for genuinely destructive actions */
+.btn-danger-solid { background: var(--clay); color: #fff; }
+.btn-danger-solid:hover { background: var(--clay-700); }
+
+.profile-account {
+    display: block;
+    padding: .6rem .65rem;
+    border-radius: 9px;
+    color: var(--ink);
+    font-weight: 500;
+    font-size: .9rem;
+}
+.profile-account:hover { background: var(--hover); text-decoration: none; }
+
+/* ── Import wizard ────────────────────────────────────────────────────── */
+.import-tag {
+    display: inline-block;
+    padding: .2rem .55rem;
+    border-radius: 7px;
+    font-size: .7rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: .05em;
+    background: #f8f0dd;
+    color: #87601c;
+}
+.import-tag.dup { background: #f8f0dd; color: #87601c; }
+.import-error { font-size: .78rem; color: var(--clay-700); margin-top: .2rem; }
+.import-confirm { margin-top: 1.25rem; align-items: center; }
+
+/* ── Charts ───────────────────────────────────────────────────────────── */
+.charts-grid {
+    display: grid;
+    grid-template-columns: minmax(280px, 360px) 1fr;
+    gap: 1.35rem;
+    align-items: start;
+}
+.chart-card {
+    background: var(--surface);
+    padding: 1.35rem;
+    border-radius: 16px;
+    border: 1px solid var(--line);
+    box-shadow: 0 2px 12px rgba(20,39,31,.04);
+}
+.chart-card h2 { font-size: 1.05rem; margin-bottom: 1.1rem; }
+.chart-card canvas { max-width: 100%; }
+
+/* ── Empty state ──────────────────────────────────────────────────────── */
+.empty-state {
+    background: var(--surface);
+    border: 1px dashed #cdd8d2;
+    border-radius: 14px;
+    padding: 2.5rem;
+    text-align: center;
+    color: var(--muted);
+}
+.empty-state p { margin-bottom: 1rem; }
+
+/* ── Responsive ───────────────────────────────────────────────────────── */
+@media (max-width: 760px) {
+    .charts-grid { grid-template-columns: 1fr; }
+    .form-row    { grid-template-columns: 1fr; }
+    .welcome h1  { font-size: 1.5rem; }
+}
+
+/* Respect users who prefer reduced motion */
+@media (prefers-reduced-motion: reduce) {
+    .sidebar, .budget-fill { transition: none; }
+}

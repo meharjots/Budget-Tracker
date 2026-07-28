@@ -1,0 +1,275 @@
+{% extends 'base.html' %}
+{% block title %}Dashboard — Budget Tracker{% endblock %}
+
+{% block content %}
+{# ── Welcome banner with the user's name ──────────────────────────────── #}
+<div class="welcome">
+    <div>
+        <h1>Welcome back, {{ current_user.display_name }}</h1>
+        <div class="subtitle">Your overview for {{ month_name }} {{ year }}</div>
+    </div>
+
+    {# Month navigation: Previous / This Month / Next built from query params.
+       The dashboard is a MONTHLY overview (FR-05), so the middle button jumps
+       back to the current month — it is labelled "This Month" rather than
+       "Today" to make that behaviour clear. #}
+    <div class="month-nav">
+        {% set prev_month = month - 1 %}
+        {% set prev_year  = year %}
+        {% if prev_month < 1 %}{% set prev_month = 12 %}{% set prev_year = year - 1 %}{% endif %}
+
+        {% set next_month = month + 1 %}
+        {% set next_year  = year %}
+        {% if next_month > 12 %}{% set next_month = 1 %}{% set next_year = year + 1 %}{% endif %}
+
+        <a href="{{ url_for('reports.dashboard', year=prev_year,  month=prev_month) }}"
+           class="btn btn-secondary">← Prev</a>
+        <a href="{{ url_for('reports.dashboard') }}" class="btn btn-secondary">This Month</a>
+        <a href="{{ url_for('reports.dashboard', year=next_year, month=next_month) }}"
+           class="btn btn-secondary">Next →</a>
+    </div>
+</div>
+
+{# ── Summary cards: Income, Expenses, Monthly Net, Total Savings ───────── #}
+<div class="summary-cards">
+    <div class="card card-income">
+        <div class="card-label">Income</div>
+        <div class="card-value">£{{ '%.2f' | format(summary.income) }}</div>
+    </div>
+
+    <div class="card card-expense">
+        <div class="card-label">Expenses</div>
+        <div class="card-value">£{{ '%.2f' | format(summary.expense) }}</div>
+    </div>
+
+    {# Monthly net — green if positive, orange if negative #}
+    <div class="card {% if summary.net >= 0 %}card-positive{% else %}card-negative{% endif %}">
+        <div class="card-label">Net This Month</div>
+        <div class="card-value">
+            {% if summary.net >= 0 %}+{% endif %}£{{ '%.2f' | format(summary.net) }}
+        </div>
+    </div>
+
+    {# Total savings to date — comes from ReportService.get_savings_to_date #}
+    <div class="card {% if savings.is_positive %}card-positive{% else %}card-negative{% endif %}">
+        <div class="card-label">Total Savings</div>
+        <div class="card-value">
+            {% if savings.is_positive %}+{% endif %}£{{ '%.2f' | format(savings.savings) }}
+        </div>
+    </div>
+</div>
+
+{# ── KPI strip: interpreted figures from InsightsService ───────────────── #}
+<div class="kpi-strip" aria-label="Key financial indicators">
+    <div class="kpi">
+        <div class="kpi-label">Savings rate</div>
+        <div class="kpi-value">
+            {% if insights.savings_rate is not none %}
+                {{ '%.0f' | format(insights.savings_rate) }}%
+            {% else %}—{% endif %}
+        </div>
+    </div>
+    <div class="kpi">
+        <div class="kpi-label">Avg. daily spend</div>
+        <div class="kpi-value">£{{ '%.2f' | format(insights.avg_daily_spend) }}</div>
+    </div>
+    <div class="kpi">
+        <div class="kpi-label">Top category</div>
+        <div class="kpi-value kpi-text">
+            {{ insights.highest_category.name if insights.highest_category else '—' }}
+        </div>
+    </div>
+    <div class="kpi">
+        <div class="kpi-label">vs last month</div>
+        <div class="kpi-value">
+            {% if insights.mom.change_pct is not none %}
+                {% if insights.mom.direction == 'up' %}▲{% elif insights.mom.direction == 'down' %}▼{% endif %}
+                {{ '%.0f' | format(insights.mom.change_pct | abs) }}%
+            {% else %}—{% endif %}
+        </div>
+    </div>
+</div>
+
+{# ── Alerts: plain-language warnings from the insights engine ──────────── #}
+{% if insights.alerts %}
+<div class="alerts-panel" role="status" aria-label="Spending alerts">
+    {% for alert in insights.alerts %}
+        <div class="alert-item">{{ alert }}</div>
+    {% endfor %}
+</div>
+{% endif %}
+
+{# ── Budget tracking ───────────────────────────────────────────────────
+   Only shown for categories that have a monthly budget set.  Each row has
+   a progress bar; bars that exceed 100% turn red as an over-budget warning. #}
+{% if budgets %}
+<div class="budget-section">
+    <h2 class="section-title">Budgets — {{ month_name }}</h2>
+    <div class="budget-list">
+        {% for b in budgets %}
+        {# Choose the fill colour by how much of the budget is used:
+           under 70% = on track (green), 70–99% = approaching (amber),
+           100%+ = over (clay).  raw_percent is the true %, percent is capped
+           at 100 so the bar never overflows its track. #}
+        {% if b.raw_percent >= 100 %}
+            {% set fill = 'fill-over' %}
+        {% elif b.raw_percent >= 70 %}
+            {% set fill = 'fill-warn' %}
+        {% else %}
+            {% set fill = 'fill-ok' %}
+        {% endif %}
+        <div class="budget-row {% if b.over %}over{% endif %}">
+            <div class="budget-head">
+                <span class="budget-name">{{ b.name }}</span>
+                <span class="budget-figures">
+                    £{{ '%.2f' | format(b.spent) }} / £{{ '%.2f' | format(b.budget) }}
+                    {% if b.over %}<span class="over-tag">Over budget</span>{% endif %}
+                </span>
+            </div>
+            <div class="budget-bar">
+                <div class="budget-fill {{ fill }}" style="width: {{ b.percent }}%;"></div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% endif %}
+
+{# ── Charts ────────────────────────────────────────────────────────────── #}
+<div class="charts-grid">
+    <div class="chart-card">
+        <h2>Spending by Category</h2>
+        {% if summary.by_category %}
+            <canvas id="pieChart" width="320" height="320"></canvas>
+        {% else %}
+            <div class="empty-state"><p>No expenses recorded this month yet.</p></div>
+        {% endif %}
+    </div>
+
+    <div class="chart-card">
+        <h2>Monthly Overview — {{ year }}</h2>
+        <canvas id="barChart" width="640" height="320"></canvas>
+    </div>
+</div>
+
+{# ── 6-month net trend ────────────────────────────────────────────────── #}
+<div class="chart-card trend-card">
+    <h2>Net Trend — last 6 months</h2>
+    <canvas id="trendChart" width="900" height="260"></canvas>
+</div>
+{% endblock %}
+
+{% block scripts %}
+{# Chart.js from CDN — no build step required #}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script>
+    /* Jinja2's tojson filter serialises Python data to a safe JSON string,
+       which we assign straight to JavaScript variables. */
+    const summary = {{ summary | tojson }};
+    const monthly = {{ monthly | tojson }};
+    const trend   = {{ trend | tojson }};
+
+    const MONTH_NAMES = ['Jan','Feb','Mar','Apr','May','Jun',
+                         'Jul','Aug','Sep','Oct','Nov','Dec'];
+
+    /* Palette derived from the accent forest-greens plus a few muted
+       neutrals — a harmonious sequence rather than a saturated rainbow. */
+    const CATEGORY_COLORS = [
+        '#1f6b4f',  // accent (deep forest)
+        '#3f8e6e',  // mid green (logo)
+        '#6fae90',  // soft sage
+        '#9ec6b4',  // pale sage
+        '#c2892f',  // muted amber
+        '#b9603f',  // muted clay
+        '#7d8a82',  // slate-green
+        '#bcc7c0',  // light grey-green
+        '#d8c6a2',  // muted sand
+        '#5e6b64'   // deep grey-green
+    ];
+    const INK = '#182520', MUTED = '#5e6b64', GRID = 'rgba(24,37,32,.06)';
+
+    /* ── Pie chart: this month's spending split by category ── */
+    const pieCanvas = document.getElementById('pieChart');
+    if (pieCanvas) {
+        new Chart(pieCanvas, {
+            type: 'doughnut',
+            data: {
+                labels:   summary.by_category.map(c => c.name),
+                datasets: [{
+                    data: summary.by_category.map(c => c.total),
+                    backgroundColor: CATEGORY_COLORS,
+                    borderColor: '#ffffff',
+                    borderWidth: 2
+                }]
+            },
+            options: {
+                responsive: true,
+                cutout: '58%',
+                plugins: {
+                    legend: { position: 'bottom',
+                              labels: { color: MUTED, padding: 14,
+                                        font: { family: 'Inter', size: 12 },
+                                        usePointStyle: true, pointStyle: 'circle' } },
+                    tooltip: { callbacks: { label: ctx => ` £${ctx.parsed.toFixed(2)}` } }
+                }
+            }
+        });
+    }
+
+    /* ── Bar chart: income vs expense for every month of the year ── */
+    new Chart(document.getElementById('barChart'), {
+        type: 'bar',
+        data: {
+            labels: MONTH_NAMES,
+            datasets: [
+                { label: 'Income',  data: monthly.map(m => m.income),
+                  backgroundColor: '#1f6b4f', borderRadius: 4, maxBarThickness: 18 },
+                { label: 'Expense', data: monthly.map(m => m.expense),
+                  backgroundColor: '#b9603f', borderRadius: 4, maxBarThickness: 18 }
+            ]
+        },
+        options: {
+            responsive: true,
+            plugins: {
+                legend: { position: 'top',
+                          labels: { color: MUTED, usePointStyle: true,
+                                    pointStyle: 'circle', font: { family: 'Inter' } } }
+            },
+            scales: {
+                x: { grid: { display: false }, ticks: { color: MUTED, font: { family: 'Inter' } } },
+                y: { beginAtZero: true, grid: { color: GRID },
+                     ticks: { color: MUTED, font: { family: 'Inter' },
+                              callback: v => `£${v}` } }
+            }
+        }
+    });
+
+    /* ── Trend line: net position over the last 6 months ── */
+    new Chart(document.getElementById('trendChart'), {
+        type: 'line',
+        data: {
+            labels: trend.map(t => t.label),
+            datasets: [{
+                label: 'Net (£)',
+                data: trend.map(t => t.net),
+                borderColor: '#1f6b4f',
+                backgroundColor: 'rgba(31,107,79,.12)',
+                fill: true,
+                tension: 0.3,
+                pointBackgroundColor: '#1f6b4f',
+                pointRadius: 4
+            }]
+        },
+        options: {
+            responsive: true,
+            plugins: { legend: { display: false } },
+            scales: {
+                x: { grid: { display: false }, ticks: { color: MUTED, font: { family: 'Inter' } } },
+                y: { grid: { color: GRID },
+                     ticks: { color: MUTED, font: { family: 'Inter' },
+                              callback: v => `£${v}` } }
+            }
+        }
+    });
+</script>
+{% endblock %}

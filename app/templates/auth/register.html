@@ -1,0 +1,50 @@
+{% extends 'base.html' %}
+{% block title %}Register — Budget Tracker{% endblock %}
+
+{% block content %}
+<div class="auth-card">
+    <img src="{{ url_for('static', filename='img/logo.png') }}"
+         alt="Budget Tracker" class="auth-logo">
+    <h1>Create an Account</h1>
+    <form method="POST" action="">
+        {# form.hidden_tag() renders a hidden <input> with the CSRF token.
+           Without this, Flask-WTF rejects the POST with a 400 error. #}
+        {{ form.hidden_tag() }}
+
+        <div class="form-group">
+            {{ form.name.label }}
+            {{ form.name(class="form-control", placeholder="Your name") }}
+            {% for error in form.name.errors %}
+                <span class="form-error">{{ error }}</span>
+            {% endfor %}
+        </div>
+
+        <div class="form-group">
+            {{ form.email.label }}
+            {{ form.email(class="form-control", placeholder="you@example.com") }}
+            {% for error in form.email.errors %}
+                <span class="form-error">{{ error }}</span>
+            {% endfor %}
+        </div>
+
+        <div class="form-group">
+            {{ form.password.label }}
+            {{ form.password(class="form-control", placeholder="Minimum 8 characters") }}
+            {% for error in form.password.errors %}
+                <span class="form-error">{{ error }}</span>
+            {% endfor %}
+        </div>
+
+        <div class="form-group">
+            {{ form.confirm.label }}
+            {{ form.confirm(class="form-control") }}
+            {% for error in form.confirm.errors %}
+                <span class="form-error">{{ error }}</span>
+            {% endfor %}
+        </div>
+
+        {{ form.submit(class="btn btn-primary btn-full") }}
+    </form>
+    <p class="auth-switch">Already have an account? <a href="{{ url_for('auth.login') }}">Log in</a></p>
+</div>
+{% endblock %}

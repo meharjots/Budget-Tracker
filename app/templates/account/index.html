@@ -1,0 +1,50 @@
+{% extends 'base.html' %}
+{% block title %}Account — Budget Tracker{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1>Account</h1>
+</div>
+
+{# ── Data export (GDPR portability) ────────────────────────────────────── #}
+<div class="account-card">
+    <h2 class="section-title">Your data</h2>
+    <p class="account-text">
+        Download a complete copy of your account, categories, transactions,
+        and recurring templates as a JSON file. We recommend exporting a copy
+        before deleting your account.
+    </p>
+    <a href="{{ url_for('account.export_data') }}" class="btn btn-secondary">
+        Download my data (JSON)
+    </a>
+</div>
+
+{# ── Danger zone: permanent account deletion ───────────────────────────── #}
+<div class="account-card danger-zone">
+    <h2 class="section-title danger-title">Delete account</h2>
+    <p class="account-text">
+        This permanently deletes your account and <strong>all</strong> of your
+        data — transactions, categories, budgets, and recurring templates.
+        This action cannot be undone.
+    </p>
+
+    <form method="POST" action="{{ url_for('account.delete') }}" class="delete-form">
+        {{ form.hidden_tag() }}
+
+        <div class="form-group">
+            {{ form.password.label }}
+            {{ form.password(class="form-control", autocomplete="current-password") }}
+        </div>
+
+        <div class="form-check">
+            {{ form.confirm() }}
+            {{ form.confirm.label }}
+        </div>
+
+        <div class="form-actions">
+            {{ form.submit(class="btn btn-danger-solid") }}
+            <a href="{{ url_for('reports.dashboard') }}" class="btn btn-secondary">Cancel</a>
+        </div>
+    </form>
+</div>
+{% endblock %}
